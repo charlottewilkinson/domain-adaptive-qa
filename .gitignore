@@ -1,4 +1,85 @@
-.venv/
-__pycache__/
-*.pyc
+# -----------------------------
+# OS / Editor files
+# -----------------------------
+.DS_Store
+Thumbs.db
 .vscode/
+.idea/
+
+# -----------------------------
+# Python / Environment
+# -----------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.env
+.venv/
+venv/
+ENV/
+*.sqlite
+
+# -----------------------------
+# Data
+# -----------------------------
+# Ignore large raw data
+data/raw/*
+# Ignore processed files by default...
+data/processed/*
+# ...but keep small demo/sample files
+!data/processed/sample.jsonl
+# Ignore all qrels except pilot (demo)
+data/qrels/*
+!data/qrels/pilot.json
+
+# -----------------------------
+# Models & Checkpoints
+# -----------------------------
+checkpoints/
+outputs/
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Hugging Face cache
+.cache/
+huggingface/
+~/.cache/huggingface/
+
+# -----------------------------
+# Logs & Experiments
+# -----------------------------
+logs/
+wandb/
+mlruns/
+*.log
+*.out
+*.err
+
+# -----------------------------
+# Jupyter / Notebooks
+# -----------------------------
+.ipynb_checkpoints/
+*.ipynb_convert/
+*.nbconvert.ipynb
+overview.ipynb
+
+# -----------------------------
+# Reports / Figures
+# -----------------------------
+docs/*.pdf
+docs/*.html
+figures/
+plots/
+
+# -----------------------------
+# Temporary files
+# -----------------------------
+*.tmp
+*.bak
+*.swp
+*.lock
