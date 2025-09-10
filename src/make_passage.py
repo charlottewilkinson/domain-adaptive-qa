@@ -1,5 +1,6 @@
 from pypdf import PdfReader
 import re
+import unicodedata
 
 # creating a pdf reader object
 reader = PdfReader('data/raw/CBP-9040.pdf')
@@ -13,18 +14,6 @@ def extract_text(pdf):
         if text:
             extracted_text.append(text)
     return extracted_text
-
-def remove_whitespace(text_arr):
-    new_pages = []
-    for page in text_arr:
-        # normalise newlines and pdf articles (not inc headers/footers)
-        page = page.replace("\r\n", "\n").replace("\r", "\n").replace("\u00A0", " ").strip()
-        page = re.sub(r'\n{3,}', '\n\n', page)
-        new_pages.append(page)
-    return new_pages
-
-def casefold_pages(text_arr):
-    return [page.casefold() for page in text_arr]
 
 # normalise one line
 def normalise_line(line):
@@ -48,7 +37,8 @@ def retrieve_artifacts(pages):
     return [line for line, count in line_counts.items() if count/num_lines > 0.75]
 
 def remove_artifacts(text_arr, k=3):
-
+    # strip BEFORE artifact removal
+    text_arr = [page.strip() for page in text_arr]
     # create list of first 3 normaised lines
     all_top_k = []
     for page in text_arr:
@@ -74,10 +64,75 @@ def remove_artifacts(text_arr, k=3):
     else:
         return text_arr
     
+
+_QUOTES_DASHES = str.maketrans({
+    "“":"\"", "”":"\"", "‘":"'", "’":"'",
+    "—":"-", "–":"-", "-":"-", "−":"-",  # em, en, non-breaking hyphen, minus
+    "•":"-", "·":"-",
+})
+
+def normalise_punctuation(page):
+    page = unicodedata.normalize("NFKC", page)
+    return page.translate(_QUOTES_DASHES)
+
+
+def fix_wraps_and_whitespace(page):
+
+    # normalise newlines and pdf articles (not inc headers/footers)
+    page = page.replace("\r\n", "\n").replace("\r", "\n").replace("\u00A0", " ")
+    # reduce large chunks of blank lines
+    page = re.sub(r'\n{3,}', '\n\n', page)
+
+    # protect blank-line breaks with temporary marker
+    PARA = "\u2029"
+    page = re.sub(r'\n\s*\n+', PARA, page)
+
+    # de-hyphenate across line breaks
+    page = re.sub(r'-\n(?=\w)', '', page)
+
+    # process line by line
+    lines = page.split('\n')
+    out = [lines[0].strip()]
+
+    for i in range(1, len(lines)):
+        prev = out[-1]
+        nxt = lines[i].strip()
+
+        # conditions where we KEEP the break
+        if (re.search(r'[.!?:)\]%"\'%]$', prev) or 
+            re.match(r'^\s*(?:[-*•]\s+|\d+\.\s+)', nxt)):
+            out.append(nxt)  # start new paragraph/line
+        else:
+            out[-1] = prev + ' ' + nxt  # soft-join
+
+    # restore blank-line breaks
+    text = '\n\n'.join(out).replace(PARA, '\n\n')
+
+    # tidy spaces
+    text = re.sub(r'[ \t]{2,}', ' ', text).strip()
+    return text
+
+    
 def clean_text(text_arr):
-    return casefold_pages(remove_artifacts(remove_whitespace(text_arr)))
+    text_arr = remove_artifacts(text_arr)
+
+    cleaned_pages = []
+    for page in text_arr:
+        new_page = normalise_punctuation(page)
+        new_page = fix_wraps_and_whitespace(new_page)
+        cleaned_pages.append(new_page)
+    return cleaned_pages
+
+def casefold_pages(text_arr):
+    return [page.casefold() for page in text_arr]
 
 if __name__ == "__main__":
     extracted_text = extract_text(reader)
+    print("BEFORE CLEANING:")
+    print(extracted_text[7])
+    print()
     cleaned_text = clean_text(extracted_text)
-    print(cleaned_text[4])
+    print("AFTER CLEANING:")
+    print(cleaned_text[7])
+
+    lowercased_text = casefold_pages(extracted_text)
